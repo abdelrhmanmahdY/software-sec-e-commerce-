@@ -40,6 +40,8 @@ SCRIPTS = {
                   IN_CONTAINER + [LIVE + "verify_inmemory_workflows.py"]),
     "static": ("Bandit + pip-audit (needs both installed)",
                [sys.executable, LIVE + "run_static_analysis.py"]),
+    "browser_demo": ("Live browser demo - visible window (needs playwright installed)",
+                      [sys.executable, "red_team/scanner/browser_demo.py"]),
 }
 
 state = {"running": False, "log": [], "findings": [], "report": None}
