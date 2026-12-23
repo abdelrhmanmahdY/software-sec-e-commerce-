@@ -28,6 +28,7 @@ from audit.utils import (
     is_totp_locked_out,
     record_totp_failure,
 )
+from carts.services import add_cart_quantity
 from carts.models import Cart, CartItem
 from orders.models import Order
 from products.models import Category, Product
@@ -47,6 +48,7 @@ from users.models import (
 )
 from users.permissions import policy_required
 from users.policies import PolicyAction, authorize, evaluate_policy
+from users.registration import create_unconfirmed_user
 from users.totp import (
     consume_recovery_code,
     consume_totp_code,
@@ -71,7 +73,6 @@ def _post_login_redirect(user):
     if role in {UserProfile.Role.ADMIN, UserProfile.Role.STAFF}:
         return redirect("dashboard_home")
     return redirect("shop")
-
 
 @login_required
 @policy_required(PolicyAction.DASHBOARD_VIEW)
@@ -258,6 +259,7 @@ def totp_verify(request):
         return redirect("login")
 
     user = get_object_or_404(User, pk=user_id)
+
     profile = getattr(user, "profile", None)
 
     if not user.is_active or not profile or not profile.has_totp_configured:
@@ -598,21 +600,9 @@ def signup_view(request):
     if request.method == "POST":
         form = CustomUserCreationForm(request.POST)
         if form.is_valid():
-            user = form.save(commit=False)
-            user.is_active = False
-            user.save()
-            token = signing.dumps(user.pk, salt="account-confirmation")
-            confirmation_url = request.build_absolute_uri(f"/dashboard/confirm/{token}/")
-            send_mail(
-                "Confirm your account",
-                f"Hi {user.first_name or user.username},\n\nConfirm your account: {confirmation_url}\n\n"
-                "The link is valid for 3 days. If you did not sign up, ignore this e-mail.",
-                None,
-                [user.email],
-                fail_silently=True,
-            )
+            confirmation_url = create_unconfirmed_user(request, form)
             messages.success(request, "Account created! Check your e-mail for the confirmation link.")
-            if django_settings.DEBUG:  # convenience for local development only
+            if django_settings.DEBUG:
                 messages.info(request, confirmation_url)
             return redirect("login")
         else:
@@ -924,16 +914,18 @@ def shop_view(request):
     cart_items_count = cart.items.count()
     if request.method == "POST":
         product_id = request.POST.get("product_id")
-        quantity = int(request.POST.get("quantity", 1))
+        try:
+            quantity = int(request.POST.get("quantity", 1))
+        except (TypeError, ValueError):
+            messages.error(request, "Quantity must be a whole number.")
+            return redirect(request.path)
+        if quantity < 1:
+            messages.error(request, "Quantity must be at least 1.")
+            return redirect(request.path)
         if product_id:
             product = get_object_or_404(Product, id=product_id, stock__gt=0)
-            if quantity <= product.stock:
-                cart_item, created = CartItem.objects.get_or_create(
-                    cart=cart, product=product, defaults={"quantity": quantity}
-                )
-                if not created:
-                    cart_item.quantity += quantity
-                    cart_item.save()
+            cart_item = add_cart_quantity(cart, product, quantity)
+            if cart_item is not None:
                 messages.success(request, f"Added {quantity} × {product.name} to your cart!")
             else:
                 messages.error(request, f"Insufficient stock for {product.name}")

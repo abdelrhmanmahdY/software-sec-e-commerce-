@@ -1,3 +1,4 @@
+
 import base64
 import hashlib
 import hmac
@@ -112,6 +113,7 @@ def get_matching_totp_counter(
         return None
 
     cleaned = str(code).strip().replace(" ", "")
+
     if not cleaned.isdigit() or len(cleaned) != 6:
         return None
 

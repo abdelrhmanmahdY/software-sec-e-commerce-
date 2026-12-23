@@ -46,6 +46,8 @@ class Command(BaseCommand):
         admin.email = "admin@example.com"
         admin.first_name = "Default"
         admin.last_name = "Administrator"
+        admin.is_staff = True
+        admin.is_superuser = True
         admin.set_password("Admin!2026#Secure")
         admin.save()
         sync_user_role(admin, UserProfile.Role.ADMIN)
@@ -57,6 +59,8 @@ class Command(BaseCommand):
         staff.email = "staff@example.com"
         staff.first_name = "Store"
         staff.last_name = "Staff"
+        staff.is_staff = True
+        staff.is_superuser = False
         staff.set_password("Staff!2026#Secure")
         staff.save()
         sync_user_role(staff, UserProfile.Role.STAFF)
@@ -68,6 +72,8 @@ class Command(BaseCommand):
         customer.email = "customer@example.com"
         customer.first_name = "Example"
         customer.last_name = "Customer"
+        customer.is_staff = False
+        customer.is_superuser = False
         customer.set_password("Customer!2026#Secure")
         customer.save()
         sync_user_role(customer, UserProfile.Role.USER)

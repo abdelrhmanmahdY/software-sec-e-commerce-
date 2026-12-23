@@ -3,6 +3,7 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.views import TokenObtainPairView
@@ -18,9 +19,8 @@ from .utils import (
     record_totp_failure,
 )
 
-
 class AuditedTokenObtainPairView(TokenObtainPairView):
-    """POST /api/auth/login/ - JWT login with lockout (429), TOTP 2FA enforcement, and audit logging."""
+    """POST /api/auth/login/ - JWT login with lockout, TOTP enforcement, and audit logging."""
 
     def post(self, request, *args, **kwargs):
         ip = get_client_ip(request)
