@@ -3,6 +3,7 @@ from decimal import Decimal
 from .models import Order, OrderItem
 from carts.models import Cart, CartItem
 from products.serializers import ProductSerializer
+from users.policies import PolicyAction, evaluate_policy
 class OrderItemSerializer(serializers.ModelSerializer):
     class Meta:
         model = OrderItem
@@ -25,8 +26,9 @@ class OrderSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         items_data = validated_data.pop('items', [])
-        user = self.context['request'].user
-        if not user.is_staff:
+        request = self.context['request']
+        user = request.user
+        if not evaluate_policy(user, PolicyAction.ORDER_UPDATE, request=request).allowed:
             validated_data.pop('status', None)       # customers cannot pick a status
         order = Order.objects.create(user=user, **validated_data)
         for item_data in items_data:

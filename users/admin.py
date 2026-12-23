@@ -5,8 +5,11 @@ from .models import Coupon, NewsletterSubscriber, UserProfile
 
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = ("user", "store_credit", "email_confirmed")
+    list_display = ("user", "role", "store_credit", "email_confirmed", "totp_enabled")
+    list_filter = ("role", "email_confirmed", "totp_enabled")
     list_editable = ("store_credit", "email_confirmed")
+    readonly_fields = ("role", "totp_enabled")
+    exclude = ("totp_secret", "last_totp_counter", "recovery_codes")
 
 
 @admin.register(Coupon)

@@ -21,7 +21,12 @@ class AuditMiddleware:
         try:
             response = self.get_response(request)
             if response.status_code == 403:
-                AuditLog.record(AuditLog.Action.ACCESS_DENIED, request=request)
+                denial = getattr(request, "_policy_denial", None)
+                AuditLog.record(
+                    AuditLog.Action.ACCESS_DENIED,
+                    request=request,
+                    changes=denial if isinstance(denial, dict) else {},
+                )
             return response
         finally:
             _current_request.reset(token)

@@ -1,7 +1,3 @@
-.PHONY: setup up down restart logs migrate seed reset check test shell superuser
-
-# Docker Compose creates the local certificates, database, migrations, and demo data.
-# This target needs Docker Compose, but not Bash, mkcert, Python, PostgreSQL, or Make-specific shell tools.
 setup:
 	docker compose up -d --build --wait
 

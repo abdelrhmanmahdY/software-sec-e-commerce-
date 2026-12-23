@@ -2,7 +2,10 @@
 {% block content %}
 
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h2><i class="fas fa-user-shield me-2"></i>Admin Dashboard</h2>
+    <h2>
+        <i class="fas fa-user-shield me-2"></i>
+        {% if user.is_superuser %}Admin Dashboard{% else %}Staff Operations Dashboard{% endif %}
+    </h2>
     <div>
         <span class="badge bg-info p-2">
             <i class="fas fa-clock me-1"></i>
@@ -38,7 +41,7 @@ setInterval(updateClock, 1000);
 
 <div class="row mb-4">
     <div class="col-xl-3 col-md-6 mb-4">
-        <a href="{% url 'users_list' %}" class="text-decoration-none">
+        {% if user.is_superuser %}<a href="{% url 'users_list' %}" class="text-decoration-none">{% endif %}
             <div class="card border-left-primary h-100 py-2">
                 <div class="card-body">
                     <div class="row no-gutters align-items-center">
@@ -50,7 +53,7 @@ setInterval(updateClock, 1000);
                     </div>
                 </div>
             </div>
-        </a>
+        {% if user.is_superuser %}</a>{% endif %}
     </div>
     <div class="col-xl-3 col-md-6 mb-4">
         <a href="{% url 'products_list' %}" class="text-decoration-none">
@@ -143,7 +146,9 @@ setInterval(updateClock, 1000);
             <div class="card-body">
                 <div class="row text-center">
                     <div class="col-6 mb-3"><a href="{% url 'products_list' %}" class="btn btn-outline-primary w-100 py-3"><i class="fas fa-plus-circle fa-2x mb-2"></i><h6>Add Product</h6></a></div>
+                    {% if user.is_superuser %}
                     <div class="col-6 mb-3"><a href="{% url 'users_list' %}" class="btn btn-outline-success w-100 py-3"><i class="fas fa-user-plus fa-2x mb-2"></i><h6>Manage Users</h6></a></div>
+                    {% endif %}
                     <div class="col-6 mb-3"><a href="{% url 'orders_list' %}" class="btn btn-outline-warning w-100 py-3"><i class="fas fa-clipboard-list fa-2x mb-2"></i><h6>View Orders</h6></a></div>
                     <div class="col-6 mb-3"><a href="{% url 'reports_view' %}" class="btn btn-outline-info w-100 py-3"><i class="fas fa-chart-bar fa-2x mb-2"></i><h6>Reports</h6></a></div>
                 </div>

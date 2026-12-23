@@ -14,12 +14,15 @@ from .serializers import CartSerializer, CartItemSerializer
 from products.models import Product
 from orders.models import Order, OrderItem  
 from users.models import Coupon, CouponUsage, UserProfile
+from users.permissions import PolicyPermission, policy_required
+from users.policies import PolicyAction
 
 
 
 class CartDetailView(generics.RetrieveAPIView):
     serializer_class = CartSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, PolicyPermission]
+    policy_action = PolicyAction.CART_MANAGE
 
     def get_object(self):
         cart, _ = Cart.objects.get_or_create(user=self.request.user)
@@ -28,7 +31,8 @@ class CartDetailView(generics.RetrieveAPIView):
 
 class AddToCartView(generics.CreateAPIView):
     serializer_class = CartItemSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, PolicyPermission]
+    policy_action = PolicyAction.CART_MANAGE
 
     def post(self, request, *args, **kwargs):
         cart, _ = Cart.objects.get_or_create(user=request.user)
@@ -55,7 +59,8 @@ class AddToCartView(generics.CreateAPIView):
 
 class RemoveFromCartView(generics.DestroyAPIView):
     serializer_class = CartItemSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, PolicyPermission]
+    policy_action = PolicyAction.CART_MANAGE
 
     def delete(self, request, product_id, *args, **kwargs):
         cart, _ = Cart.objects.get_or_create(user=request.user)
@@ -66,6 +71,7 @@ class RemoveFromCartView(generics.DestroyAPIView):
 
 @require_POST
 @login_required
+@policy_required(PolicyAction.CART_MANAGE)
 def UpdateCartItemQuantityView(request):
     try:
         data = json.loads(request.body)
@@ -86,6 +92,7 @@ def UpdateCartItemQuantityView(request):
 
 @require_POST
 @login_required
+@policy_required(PolicyAction.CHECKOUT_PERFORM)
 def CheckoutView(request):
     cart = get_object_or_404(Cart, user=request.user)
 

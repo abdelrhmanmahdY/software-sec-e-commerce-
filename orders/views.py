@@ -8,17 +8,21 @@ from .models import Order, OrderItem
 from .serializers import OrderSerializer, OrderItemSerializer
 from carts.models import Cart
 from users.models import UserProfile
-from users.permissions import IsStaff, IsStaffOrCreateReadOnly
+from users.permissions import IsStaff, IsStaffOrCreateReadOnly, PolicyPermission
+from users.policies import PolicyAction, evaluate_policy
+
 
 class OrderViewSet(viewsets.ModelViewSet):
-    """Customers see/create only their own orders; only staff can edit/delete."""
+    """Customers see/create only their own orders (DAC); staff updates; admin deletes."""
     serializer_class = OrderSerializer
     permission_classes = [IsAuthenticated, IsStaffOrCreateReadOnly]
 
     def get_queryset(self):
         qs = Order.objects.select_related("user").prefetch_related("items")
         user = self.request.user
-        return qs if user.is_staff else qs.filter(user=user)
+        if evaluate_policy(user, PolicyAction.ORDER_LIST_ALL, request=self.request).allowed:
+            return qs
+        return qs.filter(user=user)
 
 
 class OrderItemViewSet(viewsets.ModelViewSet):
@@ -33,7 +37,8 @@ class OrderItemViewSet(viewsets.ModelViewSet):
 
 
 class CheckoutView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, PolicyPermission]
+    policy_action = PolicyAction.CHECKOUT_PERFORM
 
     def post(self, request):
         user = request.user

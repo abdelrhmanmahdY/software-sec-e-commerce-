@@ -37,9 +37,13 @@
                         {% endif %}
                     </div>
                     <div class="flex-shrink-0">
-                        <span class="badge {% if user.is_staff %}bg-success{% else %}bg-info{% endif %} fs-6 px-4 py-2 rounded-pill">
-                            {% if user.is_staff %}Admin{% else %}User{% endif %}
-                        </span>
+                        {% if user.is_superuser %}
+                        <span class="badge bg-danger fs-6 px-4 py-2 rounded-pill">Admin</span>
+                        {% elif user.is_staff %}
+                        <span class="badge bg-warning text-dark fs-6 px-4 py-2 rounded-pill">Staff</span>
+                        {% else %}
+                        <span class="badge bg-info fs-6 px-4 py-2 rounded-pill">User</span>
+                        {% endif %}
                     </div>
                 </div>
 
@@ -72,7 +76,20 @@
                                 <label class="info-label fw-medium text-muted">Role</label>
                                 <div class="info-value fs-5">
                                     <i class="fas fa-user-tag text-primary me-2"></i>
-                                    {% if user.is_staff %}Administrator{% else %}Standard User{% endif %}
+                                    {% if user.is_superuser %}Administrator{% elif user.is_staff %}Staff{% else %}Standard User{% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="info-item">
+                                <label class="info-label fw-medium text-muted">Two-Factor Auth (2FA)</label>
+                                <div class="info-value fs-5">
+                                    <i class="fas fa-shield-alt text-primary me-2"></i>
+                                    {% if user.profile.totp_enabled %}
+                                        <span class="badge bg-success">Enabled</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">Disabled</span>
+                                    {% endif %}
                                 </div>
                             </div>
                         </div>
@@ -93,9 +110,12 @@
                 </div>
 
                 <!-- Action Buttons -->
-                <div class="d-flex gap-3 justify-content-between">
+                <div class="d-flex gap-3 justify-content-between flex-wrap">
                     <a href="{% url 'settings' %}" class="btn btn-primary rounded-pill px-4 py-2">
                         <i class="fas fa-edit me-2"></i>Edit Profile
+                    </a>
+                    <a href="{% url 'totp_setup' %}" class="btn btn-outline-primary rounded-pill px-4 py-2">
+                        <i class="fas fa-key me-2"></i>Manage 2FA
                     </a>
                     <a href="{% url 'shop' %}" class="btn btn-outline-secondary rounded-pill px-4 py-2">
                         <i class="fas fa-shopping-bag me-2"></i>Back to Shop

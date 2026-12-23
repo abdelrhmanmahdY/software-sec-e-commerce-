@@ -1,13 +1,13 @@
 from decimal import Decimal
 
 from django.contrib.auth.models import User
-from django.core.management.base import BaseCommand, CommandError
+from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from carts.models import Cart, CartItem
 from orders.models import Order, OrderItem
 from products.models import Category, Product
-from users.models import Coupon, NewsletterSubscriber
+from users.models import Coupon, NewsletterSubscriber, UserProfile, sync_user_role
 
 
 class Command(BaseCommand):
@@ -22,17 +22,6 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
-        import os
-
-        admin_password = os.getenv("SEED_ADMIN_PASSWORD", "")
-        staff_password = os.getenv("SEED_STAFF_PASSWORD", "")
-        customer_password = os.getenv("SEED_CUSTOMER_PASSWORD", "")
-        if not all((admin_password, staff_password, customer_password)):
-            raise CommandError(
-                "Set SEED_ADMIN_PASSWORD, SEED_STAFF_PASSWORD, and "
-                "SEED_CUSTOMER_PASSWORD before seeding demo accounts."
-            )
-
         if options["clear"]:
             CartItem.objects.all().delete()
             Cart.objects.all().delete()
@@ -57,10 +46,9 @@ class Command(BaseCommand):
         admin.email = "admin@example.com"
         admin.first_name = "Default"
         admin.last_name = "Administrator"
-        admin.is_staff = True
-        admin.is_superuser = True
-        admin.set_password(admin_password)
+        admin.set_password("Admin!2026#Secure")
         admin.save()
+        sync_user_role(admin, UserProfile.Role.ADMIN)
 
         staff, _ = User.objects.get_or_create(
             username="staff",
@@ -69,10 +57,9 @@ class Command(BaseCommand):
         staff.email = "staff@example.com"
         staff.first_name = "Store"
         staff.last_name = "Staff"
-        staff.is_staff = True
-        staff.is_superuser = False
-        staff.set_password(staff_password)
+        staff.set_password("Staff!2026#Secure")
         staff.save()
+        sync_user_role(staff, UserProfile.Role.STAFF)
 
         customer, _ = User.objects.get_or_create(
             username="customer",
@@ -81,10 +68,9 @@ class Command(BaseCommand):
         customer.email = "customer@example.com"
         customer.first_name = "Example"
         customer.last_name = "Customer"
-        customer.is_staff = False
-        customer.is_superuser = False
-        customer.set_password(customer_password)
+        customer.set_password("Customer!2026#Secure")
         customer.save()
+        sync_user_role(customer, UserProfile.Role.USER)
 
         # Seed store credit balance
         admin.profile.store_credit = Decimal("500.00")
@@ -164,4 +150,8 @@ class Command(BaseCommand):
         )
 
         self.stdout.write(self.style.SUCCESS("Database seeded successfully."))
-        self.stdout.write("  demo accounts created; passwords come from SEED_*_PASSWORD environment variables")
+        self.stdout.write("  admin / Admin!2026#Secure (administrator)")
+        self.stdout.write("  staff / Staff!2026#Secure (staff)")
+        self.stdout.write("  customer / Customer!2026#Secure (standard user)")
+        self.stdout.write("  Coupon code: SUMMER2026 (valid from 2026-06-01 to 2026-08-31)")
+        self.stdout.write("  Newsletter subscribers: subscriber1@example.com, subscriber2@example.com")

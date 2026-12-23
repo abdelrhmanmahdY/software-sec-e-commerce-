@@ -13,8 +13,14 @@ from .models import AuditLog
 PW = "Str0ng-Passw0rd!"
 
 
-def make_user(name, staff=False):
-    return User.objects.create_user(name, f"{name}@example.com", PW, is_staff=staff)
+def make_user(name, staff=False, admin=False):
+    return User.objects.create_user(
+        name,
+        f"{name}@example.com",
+        PW,
+        is_staff=bool(staff or admin),
+        is_superuser=bool(admin),
+    )
 
 
 @override_settings(LOGIN_MAX_FAILURES=3, LOGIN_MAX_FAILURES_PER_IP=50)
@@ -62,7 +68,10 @@ class AuthenticationTests(TestCase):
 
 class AuthorizationTests(TestCase):
     def setUp(self):
-        self.alice, self.bob, self.admin = make_user("alice"), make_user("bob"), make_user("root", staff=True)
+        self.alice = make_user("alice")
+        self.bob = make_user("bob")
+        self.staff = make_user("clerk", staff=True)
+        self.admin = make_user("root", admin=True)
         cat = Category.objects.create(name="Misc")
         self.product = Product.objects.create(name="Mug", price=Decimal("10.00"), stock=5, category=cat)
         self.order = Order.objects.create(user=self.bob)
@@ -99,14 +108,47 @@ class AuthorizationTests(TestCase):
         self.assertEqual(order.items.get().price, Decimal("10.00"))
 
     def test_staff_can_manage_orders_and_order_items_are_staff_only(self):
-        self.assertEqual(self.api(self.admin).patch(f"/api/orders/orders/{self.order.id}/", {"status": "Completed", "items": []}, format="json").status_code, 200)
+        self.assertEqual(
+            self.api(self.staff).patch(
+                f"/api/orders/orders/{self.order.id}/",
+                {"status": "Completed", "items": []},
+                format="json",
+            ).status_code,
+            200,
+        )
         self.assertEqual(self.api(self.alice).get("/api/orders/order-items/").status_code, 403)
+        denial = AuditLog.objects.filter(action="access_denied", username="alice").first()
+        self.assertIsNotNone(denial)
+        self.assertEqual(denial.changes.get("policy_action"), "order_item.manage")
+        self.assertEqual(denial.changes.get("model"), "RBAC")
 
     def test_non_staff_gets_403_on_dashboard_admin_pages_and_it_is_audited(self):
         self.client.force_login(self.alice)
         self.assertEqual(self.client.get(reverse("users_list")).status_code, 403)
         self.assertEqual(self.client.get(reverse("audit_log")).status_code, 403)
         self.assertTrue(AuditLog.objects.filter(action="access_denied", username="alice").exists())
+
+    def test_staff_cannot_escalate_privileges_or_access_admin_only_resources(self):
+        self.client.force_login(self.staff)
+        # Staff CAN access operational pages
+        self.assertEqual(self.client.get(reverse("dashboard_home")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("products_list")).status_code, 200)
+        self.assertEqual(self.client.get(reverse("orders_list")).status_code, 200)
+        # Staff CANNOT manage users, change roles, delete admin, delete products/orders, export CSV, or view audit/docs
+        self.assertEqual(self.client.get(reverse("users_list")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("user_update_role", args=[self.bob.pk]), {"role": "admin"}).status_code, 403)
+        self.assertEqual(self.client.post(reverse("admin_user_delete", args=[self.admin.pk])).status_code, 403)
+        self.assertEqual(self.client.post(reverse("product_delete", args=[self.product.pk])).status_code, 403)
+        self.assertEqual(self.client.post(reverse("order_delete", args=[self.order.pk])).status_code, 403)
+        self.assertEqual(self.client.get(reverse("export_orders_csv")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("audit_log")).status_code, 403)
+        self.assertEqual(self.client.get("/api/docs/").status_code, 403)
+        # Staff also cannot DELETE via REST API
+        self.assertEqual(self.api(self.staff).delete(f"/api/orders/orders/{self.order.id}/").status_code, 403)
+        self.assertEqual(self.api(self.staff).delete(f"/api/products/products/{self.product.id}/").status_code, 403)
+        self.assertTrue(User.objects.filter(pk=self.admin.pk).exists())
+        self.bob.refresh_from_db()
+        self.assertFalse(self.bob.is_staff)
 
     def test_product_delete_requires_post(self):
         self.client.force_login(self.admin)
@@ -116,23 +158,35 @@ class AuthorizationTests(TestCase):
     def test_category_ajax_is_staff_only(self):
         self.client.force_login(self.alice)
         self.assertEqual(self.client.post(reverse("ajax_add_category"), {"name": "Hax"}).status_code, 403)
+        self.client.force_login(self.staff)
+        self.assertEqual(self.client.post(reverse("ajax_add_category"), {"name": "StaffCat"}).status_code, 200)
 
     def test_admin_cannot_change_own_role(self):
         self.client.force_login(self.admin)
-        self.client.post(reverse("user_update_role", args=[self.admin.pk]), {"role": "customer"})
+        resp = self.client.post(reverse("user_update_role", args=[self.admin.pk]), {"role": "user"})
+        self.assertEqual(resp.status_code, 403)
         self.admin.refresh_from_db()
         self.assertTrue(self.admin.is_staff)
+        self.assertTrue(self.admin.is_superuser)
 
 
 class AccountingTests(TestCase):
     def test_changes_record_actor_ip_and_old_new_values_but_never_passwords(self):
-        admin, bob = make_user("root", staff=True), make_user("bob")
+        admin, bob = make_user("root", admin=True), make_user("bob")
         self.client.force_login(admin)
         self.client.post(reverse("user_update_role", args=[bob.pk]), {"role": "admin"}, REMOTE_ADDR="10.1.2.3")
         log = AuditLog.objects.get(action="update", object_type="User", object_id=str(bob.pk))
         self.assertEqual(log.username, "root")
         self.assertEqual(log.ip_address, "10.1.2.3")
         self.assertEqual(log.changes["is_staff"], ["False", "True"])
+        self.assertEqual(log.changes["is_superuser"], ["False", "True"])
+        self.assertTrue(
+            AuditLog.objects.filter(
+                action=AuditLog.Action.ROLE_CHANGED,
+                object_type="User",
+                object_id=str(bob.pk),
+            ).exists()
+        )
 
         bob.set_password("An0ther-Str0ng-One!")
         bob.save()
@@ -146,6 +200,8 @@ class AccountingTests(TestCase):
         u.delete()
         self.assertTrue(AuditLog.objects.filter(action="login_success", username="temp", user=None).exists())
 
-    def test_audit_page_visible_to_staff(self):
-        self.client.force_login(make_user("root", staff=True))
+    def test_audit_page_visible_to_admin_only(self):
+        self.client.force_login(make_user("clerk", staff=True))
+        self.assertEqual(self.client.get(reverse("audit_log")).status_code, 403)
+        self.client.force_login(make_user("root", admin=True))
         self.assertContains(self.client.get(reverse("audit_log")), "Audit Log")

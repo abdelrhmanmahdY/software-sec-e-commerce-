@@ -39,6 +39,7 @@
                         <select class="form-select" id="roleFilter">
                             <option value="">All Roles</option>
                             <option value="admin">Administrators</option>
+                            <option value="staff">Staff</option>
                             <option value="user">Users</option>
                         </select>
                     </div>
@@ -74,11 +75,20 @@
                 </div>
             </div>
             <div class="col-md-3">
-                <div class="card border-0 shadow-sm h-100 text-center bg-success bg-opacity-10">
+                <div class="card border-0 shadow-sm h-100 text-center bg-danger bg-opacity-10">
                     <div class="card-body py-4">
-                        <i class="fas fa-user-shield fa-2x text-success mb-2"></i>
+                        <i class="fas fa-user-shield fa-2x text-danger mb-2"></i>
                         <h4 class="mb-1">{{ admin_count|default:0 }}</h4>
                         <p class="text-muted small mb-0">Administrators</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="card border-0 shadow-sm h-100 text-center bg-warning bg-opacity-10">
+                    <div class="card-body py-4">
+                        <i class="fas fa-user-tie fa-2x text-warning mb-2"></i>
+                        <h4 class="mb-1">{{ staff_count|default:0 }}</h4>
+                        <p class="text-muted small mb-0">Staff</p>
                     </div>
                 </div>
             </div>
@@ -88,15 +98,6 @@
                         <i class="fas fa-user fa-2x text-info mb-2"></i>
                         <h4 class="mb-1">{{ user_count|default:0 }}</h4>
                         <p class="text-muted small mb-0">Standard Users</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-3">
-                <div class="card border-0 shadow-sm h-100 text-center bg-warning bg-opacity-10">
-                    <div class="card-body py-4">
-                        <i class="fas fa-clock fa-2x text-warning mb-2"></i>
-                        <h4 class="mb-1">{{ recent_users|default:0 }}</h4>
-                        <p class="text-muted small mb-0">New This Month</p>
                     </div>
                 </div>
             </div>
@@ -150,44 +151,44 @@
                         </tr>
                     </thead>
                     <tbody>
-                        {% for user in users %}
-                        <tr class="user-row" data-user-id="{{ user.id }}" data-role="{% if user.is_staff %}admin{% else %}user{% endif %}" data-username="{{ user.username }}">
+                        {% for listed_user in users %}
+                        <tr class="user-row" data-user-id="{{ listed_user.id }}" data-role="{% if listed_user.is_superuser %}admin{% elif listed_user.is_staff %}staff{% else %}user{% endif %}" data-username="{{ listed_user.username }}">
                             <td class="ps-4"></td>
-                            <td class="fw-semibold text-muted small">{{ user.id }}</td>
+                            <td class="fw-semibold text-muted small">{{ listed_user.id }}</td>
                             <td>
                                 <div class="d-flex align-items-center">
-                                    <div class="avatar-sm me-3 bg-{{ user.is_staff|yesno:"success,primary" }} bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center">
-                                        <i class="fas fa-user {% if user.is_staff %}text-success{% else %}text-primary{% endif %}"></i>
+                                    <div class="avatar-sm me-3 bg-{% if listed_user.is_superuser %}danger{% elif listed_user.is_staff %}warning{% else %}primary{% endif %} bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center">
+                                        <i class="fas fa-user {% if listed_user.is_superuser %}text-danger{% elif listed_user.is_staff %}text-warning{% else %}text-primary{% endif %}"></i>
                                     </div>
                                     <div>
-                                        <div class="fw-semibold">{{ user.username }}</div>
-                                        <small class="text-muted">{{ user.get_full_name|default:"No name" }}</small>
+                                        <div class="fw-semibold">{{ listed_user.username }}</div>
+                                        <small class="text-muted">{{ listed_user.get_full_name|default:"No name" }}</small>
                                     </div>
                                 </div>
                             </td>
                             <td>
-                                <span class="text-break small">{{ user.email|default:"No email" }}</span>
+                                <span class="text-break small">{{ listed_user.email|default:"No email" }}</span>
                             </td>
                             <td>
-                                <span class="badge {% if user.is_staff %}bg-success{% else %}bg-info{% endif %} px-3 py-2">
-                                    {% if user.is_staff %}
-                                        <i class="fas fa-user-shield me-1"></i>Administrator
-                                    {% else %}
-                                        <i class="fas fa-user me-1"></i>User
-                                    {% endif %}
-                                </span>
+                                {% if listed_user.is_superuser %}
+                                    <span class="badge bg-danger px-3 py-2"><i class="fas fa-user-shield me-1"></i>Administrator</span>
+                                {% elif listed_user.is_staff %}
+                                    <span class="badge bg-warning text-dark px-3 py-2"><i class="fas fa-user-tie me-1"></i>Staff</span>
+                                {% else %}
+                                    <span class="badge bg-info px-3 py-2"><i class="fas fa-user me-1"></i>User</span>
+                                {% endif %}
                             </td>
                             <td>
                                 <div>
-                                    <div class="small fw-semibold">{{ user.date_joined|date:"M d, Y" }}</div>
-                                    <small class="text-muted">{{ user.date_joined|date:"g:i A" }}</small>
+                                    <div class="small fw-semibold">{{ listed_user.date_joined|date:"M d, Y" }}</div>
+                                    <small class="text-muted">{{ listed_user.date_joined|date:"g:i A" }}</small>
                                 </div>
                             </td>
                             <td>
-                                {% if user.last_login %}
+                                {% if listed_user.last_login %}
                                 <div>
-                                    <div class="small fw-semibold">{{ user.last_login|date:"M d, Y" }}</div>
-                                    <small class="text-muted">{{ user.last_login|date:"g:i A" }}</small>
+                                    <div class="small fw-semibold">{{ listed_user.last_login|date:"M d, Y" }}</div>
+                                    <small class="text-muted">{{ listed_user.last_login|date:"g:i A" }}</small>
                                 </div>
                                 {% else %}
                                 <span class="text-muted small">Never</span>
@@ -195,7 +196,7 @@
                             </td>
                             <td class="text-center">
                                 <div class="btn-group btn-group-sm" role="group">
-                                    <a href="{% url 'user_update_role' user.id %}" 
+                                    <a href="{% url 'user_update_role' listed_user.id %}" 
                                        class="btn btn-outline-primary tooltips" 
                                        data-bs-toggle="tooltip" 
                                        title="Update Role"
@@ -204,28 +205,27 @@
                                     </a>
                                     <button class="btn btn-outline-info view-profile" 
                                             data-bs-toggle="modal" 
-                                            data-bs-target="#profileModal{{ user.id }}"
+                                            data-bs-target="#profileModal{{ listed_user.id }}"
                                             title="View Profile">
                                         <i class="fas fa-eye"></i>
                                     </button>
-                                    <form action="{% url 'user_delete' user.id %}" method="POST" style="display:inline;">
-                                        {% csrf_token %}
-                                        <button type="submit" class="btn btn-outline-danger tooltips" 
-                                                title="Delete User" data-bs-placement="top">
-                                            <i class="fas fa-trash"></i>
-                                        </button>
-                                    </form>
+                                    <a href="{% url 'admin_user_delete' listed_user.id %}"
+                                       class="btn btn-outline-danger tooltips"
+                                       title="Delete User"
+                                       data-bs-placement="top">
+                                        <i class="fas fa-trash"></i>
+                                    </a>
                                 </div>
                             </td>
                         </tr>
 
                         <!-- Profile Modal -->
-                        <div class="modal fade" id="profileModal{{ user.id }}" tabindex="-1" data-bs-backdrop="false">
+                        <div class="modal fade" id="profileModal{{ listed_user.id }}" tabindex="-1" data-bs-backdrop="false">
                             <div class="modal-dialog modal-lg">
                                 <div class="modal-content">
                                     <div class="modal-header">
                                         <h5 class="modal-title">
-                                            <i class="fas fa-user me-2"></i>Profile: {{ user.username }}
+                                            <i class="fas fa-user me-2"></i>Profile: {{ listed_user.username }}
                                         </h5>
                                         <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                                     </div>
@@ -235,32 +235,36 @@
                                                 <div class="avatar-lg mx-auto mb-3 bg-primary bg-opacity-10 rounded-circle d-flex align-items-center justify-content-center">
                                                     <i class="fas fa-user text-primary fa-3x"></i>
                                                 </div>
-                                                <h6>{{ user.username }}</h6>
-                                                <p class="text-muted mb-0">{{ user.get_full_name|default:"No full name" }}</p>
+                                                <h6>{{ listed_user.username }}</h6>
+                                                <p class="text-muted mb-0">{{ listed_user.get_full_name|default:"No full name" }}</p>
                                             </div>
                                             <div class="col-md-8">
                                                 <div class="row g-3">
                                                     <div class="col-6">
                                                         <label class="fw-semibold small text-muted">Email</label>
-                                                        <p class="mb-0">{{ user.email|default:"No email" }}</p>
+                                                        <p class="mb-0">{{ listed_user.email|default:"No email" }}</p>
                                                     </div>
                                                     <div class="col-6">
                                                         <label class="fw-semibold small text-muted">Role</label>
                                                         <p class="mb-0">
-                                                            <span class="badge {% if user.is_staff %}bg-success{% else %}bg-info{% endif %}">
-                                                                {% if user.is_staff %}Administrator{% else %}User{% endif %}
-                                                            </span>
+                                                            {% if listed_user.is_superuser %}
+                                                                <span class="badge bg-danger">Administrator</span>
+                                                            {% elif listed_user.is_staff %}
+                                                                <span class="badge bg-warning text-dark">Staff</span>
+                                                            {% else %}
+                                                                <span class="badge bg-info">User</span>
+                                                            {% endif %}
                                                         </p>
                                                     </div>
                                                     <div class="col-6">
                                                         <label class="fw-semibold small text-muted">Joined</label>
-                                                        <p class="mb-0">{{ user.date_joined|date:"M d, Y g:i A" }}</p>
+                                                        <p class="mb-0">{{ listed_user.date_joined|date:"M d, Y g:i A" }}</p>
                                                     </div>
                                                     <div class="col-6">
                                                         <label class="fw-semibold small text-muted">Last Login</label>
                                                         <p class="mb-0">
-                                                            {% if user.last_login %}
-                                                                {{ user.last_login|date:"M d, Y g:i A" }}
+                                                            {% if listed_user.last_login %}
+                                                                {{ listed_user.last_login|date:"M d, Y g:i A" }}
                                                             {% else %}
                                                                 <span class="text-muted">Never logged in</span>
                                                             {% endif %}
@@ -566,14 +570,16 @@ document.addEventListener('DOMContentLoaded', function() {
     // Update stats dynamically
     function updateStats() {
         const visibleRows = document.querySelectorAll('.user-row:not([style*="display: none"])');
-        const adminCount = visibleRows.length ? 
-            Array.from(visibleRows).filter(row => row.dataset.role === 'admin').length : 0;
-        const userCount = visibleRows.length - adminCount;
-        
+        const rowsArr = Array.from(visibleRows);
+        const adminCount = rowsArr.filter(row => row.dataset.role === 'admin').length;
+        const staffCount = rowsArr.filter(row => row.dataset.role === 'staff').length;
+        const userCount = rowsArr.filter(row => row.dataset.role === 'user').length;
+
         document.querySelector('.badge').textContent = `Showing ${visibleRows.length} users`;
         document.querySelector('.row.mb-4 .col-md-3:nth-child(1) h4').textContent = visibleRows.length;
         document.querySelector('.row.mb-4 .col-md-3:nth-child(2) h4').textContent = adminCount;
-        document.querySelector('.row.mb-4 .col-md-3:nth-child(3) h4').textContent = userCount;
+        document.querySelector('.row.mb-4 .col-md-3:nth-child(3) h4').textContent = staffCount;
+        document.querySelector('.row.mb-4 .col-md-3:nth-child(4) h4').textContent = userCount;
     }
 
     // Refresh table

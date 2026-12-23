@@ -171,6 +171,16 @@ LOGIN_MAX_FAILURES = int(os.getenv("LOGIN_MAX_FAILURES", "5"))              # pe
 LOGIN_MAX_FAILURES_PER_IP = int(os.getenv("LOGIN_MAX_FAILURES_PER_IP", "20"))  # password spraying
 LOGIN_LOCKOUT_MINUTES = int(os.getenv("LOGIN_LOCKOUT_MINUTES", "15"))
 
+# TOTP / 2FA & Authorization Policy settings
+TOTP_ENCRYPTION_KEY = os.getenv("TOTP_ENCRYPTION_KEY", "")
+TOTP_CHALLENGE_TTL_SECONDS = int(os.getenv("TOTP_CHALLENGE_TTL_SECONDS", "300"))
+TOTP_MAX_FAILURES = int(os.getenv("TOTP_MAX_FAILURES", "5"))
+TOTP_MAX_FAILURES_PER_IP = int(os.getenv("TOTP_MAX_FAILURES_PER_IP", "20"))
+TOTP_LOCKOUT_MINUTES = int(os.getenv("TOTP_LOCKOUT_MINUTES", "10"))
+TOTP_STEP_UP_TTL_SECONDS = int(os.getenv("TOTP_STEP_UP_TTL_SECONDS", str(30 * 60)))
+# When True, ABAC policy requires admin/staff accounts to have 2FA enabled & verified
+ENFORCE_PRIVILEGED_MFA = env_bool("ENFORCE_PRIVILEGED_MFA", False)
+
 # Sessions: 30-minute sliding idle timeout
 SESSION_COOKIE_AGE = int(os.getenv("SESSION_COOKIE_AGE", str(30 * 60)))
 SESSION_SAVE_EVERY_REQUEST = True
@@ -224,25 +234,3 @@ LOGGING = {
     "handlers": {"audit_console": {"class": "logging.StreamHandler", "formatter": "audit"}},
     "loggers": {"audit": {"handlers": ["audit_console"], "level": "INFO", "propagate": False}},
 }
-
-# --------------------------------------------------------------------------
-# Password storage: bcrypt + SHA-256 + server-side pepper
-# bcrypt supplies a random per-password salt. PASSWORD_PEPPER is a separate
-# application secret and must remain stable and outside the database.
-# --------------------------------------------------------------------------
-PASSWORD_PEPPER = os.getenv("PASSWORD_PEPPER", "")
-if not PASSWORD_PEPPER:
-    _pepper_file = Path(os.getenv("PASSWORD_PEPPER_FILE", "/data/password_pepper"))
-    PASSWORD_PEPPER = _pepper_file.read_text().strip() if _pepper_file.is_file() else ""
-if not PASSWORD_PEPPER:
-    if DEBUG:
-        PASSWORD_PEPPER = "insecure-local-development-pepper"
-    else:
-        raise ImproperlyConfigured("PASSWORD_PEPPER must be set when DEBUG is False.")
-
-PASSWORD_HASHERS = [
-    "audit.hashers.PepperBCryptSHA256PasswordHasher",
-    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
-]
-
-BCRYPT_ROUNDS = int(os.getenv("BCRYPT_ROUNDS", "12"))
